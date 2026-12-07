@@ -271,8 +271,7 @@ func (s *InMemoryChannelStorage[T]) IsHeld(_ context.Context, channelId string, 
 	return current.PendingId == pendingId, nil
 }
 
-// RaiseWithdrawRequestedAt raises an existing row's WithdrawRequestedAt to at and
-// advances OnchainSyncedAt so earlier in-flight verify snapshots cannot clobber it.
+// RaiseWithdrawRequestedAt raises WithdrawRequestedAt and OnchainSyncedAt so an older snapshot cannot clobber them.
 // A missing row, a non-positive at, or an equal or later stored value is left unchanged.
 func RaiseWithdrawRequestedAt[T ChannelRecord[T]](ctx context.Context, store ChannelStorage[T], channelId string, at int) error {
 	if at <= 0 {

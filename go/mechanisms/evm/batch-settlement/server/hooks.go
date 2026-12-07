@@ -402,9 +402,7 @@ func (s *BatchSettlementEvmScheme) evaluateVoucherAgainstCachedState(
 	if channel == nil {
 		return nil
 	}
-	// Skip the local fast path when the cached onchain fields for this
-	// channel are stale (or never synced) or a withdrawal is pending — the
-	// dispatcher will fall back to the remote facilitator verify.
+	// Fall back to facilitator verify when the cached onchain state is not fresh.
 	if !batchsettlement.IsOnchainStateFresh(batchsettlement.CachedChannelOnchain{
 		Balance:             channel.Balance,
 		TotalClaimed:        channel.TotalClaimed,

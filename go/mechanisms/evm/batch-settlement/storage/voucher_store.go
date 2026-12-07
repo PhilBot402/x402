@@ -43,8 +43,7 @@ type CommitVoucherChargeInput[T ChannelRecord[T]] struct {
 	Now                 int64
 	LocalVerify         bool
 	// GuardBalance rejects a charge above the channel balance with CommitBalanceExceeded.
-	// A snapshot older than the stored refundNonce is then ignored, so only set it when
-	// snapshots always come from a full onchain read.
+	// A snapshot older than the stored refund nonce is ignored, so set this only after a full onchain read.
 	GuardBalance bool
 	Map          func(T) T
 }

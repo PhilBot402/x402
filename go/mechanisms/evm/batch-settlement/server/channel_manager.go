@@ -715,8 +715,7 @@ func (m *BatchSettlementChannelManager) claimFromChannels(
 	return results, errors.Join(batchErrors...)
 }
 
-// balanceCappedChannelIds returns the ids of channels whose claim is capped at the stored
-// balance because it is below the charged amount.
+// balanceCappedChannelIds returns channels whose stored balance caps an unclaimed charge.
 func (m *BatchSettlementChannelManager) balanceCappedChannelIds(channels []*ChannelSession) []string {
 	var ids []string
 	for _, c := range m.filterInNetwork(channels) {
@@ -729,12 +728,8 @@ func (m *BatchSettlementChannelManager) balanceCappedChannelIds(channels []*Chan
 	return ids
 }
 
-// probeCappedChannels re-checks rows whose claim was capped at a cached balance. A capped claim
-// that succeeds leaves the row with balance == totalClaimed, which claim selection skips, even
-// if the onchain balance rose since the snapshot (for example after a top-up this process never
-// saw). Each such row gets one uncapped claim, submitted in batches. If the contract rejects it,
-// the failure is expected and only resyncs the row from chain, so the row stays skipped until
-// its balance changes. A rejected probe is not reported as a claim error.
+// probeCappedChannels submits one uncapped claim for rows capped at a stale balance.
+// A rejected probe only syncs the row from chain and is not reported as a claim error.
 func (m *BatchSettlementChannelManager) probeCappedChannels(
 	ctx context.Context,
 	channelIds []string,
@@ -771,9 +766,8 @@ func (m *BatchSettlementChannelManager) probeCappedChannels(
 	}
 }
 
-// claimBisecting submits a batch and splits it when simulation fails. With probe set, a single
-// claim rejected at simulation only resyncs its row: it is neither reported nor retried, because
-// the claim was a speculative uncapped attempt.
+// claimBisecting submits a batch and splits it when simulation fails.
+// With probe set, a rejected single claim is synced from chain and not reported or retried.
 func (m *BatchSettlementChannelManager) claimBisecting(
 	ctx context.Context,
 	batch []batchsettlement.BatchSettlementVoucherClaim,
@@ -824,9 +818,8 @@ func (m *BatchSettlementChannelManager) claimBisecting(
 	}
 }
 
-// retryCappedClaim submits the part of a resynced row that is still claimable
-// after its claim failed simulation, capped at the onchain balance. It runs
-// once per failed claim and is not resynced or retried again if it fails.
+// retryCappedClaim submits the still-claimable part of a synced row, once.
+// A second failure is reported and not synced again.
 func (m *BatchSettlementChannelManager) retryCappedClaim(
 	ctx context.Context,
 	channel *ChannelSession,
@@ -848,9 +841,8 @@ func (m *BatchSettlementChannelManager) retryCappedClaim(
 	}
 }
 
-// syncUnclaimableChannel writes the onchain state returned with a failed
-// single-claim simulation onto the stored row. It returns the resynced row, or
-// unavailable=true when the response carried no usable state to resync from.
+// syncUnclaimableChannel writes failed-simulation onchain state onto the stored row.
+// unavailable is true when the response has no usable state to sync from.
 func (m *BatchSettlementChannelManager) syncUnclaimableChannel(
 	ctx context.Context,
 	claim batchsettlement.BatchSettlementVoucherClaim,
@@ -890,9 +882,8 @@ func (m *BatchSettlementChannelManager) syncUnclaimableChannel(
 	return synced, false, nil
 }
 
-// quarantineChannel skips a channel in claim runs for a while after its claim
-// failed with no onchain state to resync from. The entry lapses on expiry or
-// when the row changes. Rows with a pending withdrawal are never quarantined.
+// quarantineChannel skips a channel after a claim failure with no onchain state.
+// The entry lapses on expiry or a row change. Pending withdrawals are never quarantined.
 func (m *BatchSettlementChannelManager) quarantineChannel(ctx context.Context, claim batchsettlement.BatchSettlementVoucherClaim) {
 	channelId, err := batchsettlement.ComputeChannelId(claim.Voucher.Channel, string(m.network))
 	if err != nil {
@@ -914,8 +905,7 @@ func (m *BatchSettlementChannelManager) quarantineChannel(ctx context.Context, c
 	}
 }
 
-// isQuarantined reports whether claim runs skip the channel, clearing lapsed
-// or outdated entries.
+// isQuarantined reports a live quarantine and drops lapsed or outdated entries.
 func (m *BatchSettlementChannelManager) isQuarantined(c *ChannelSession) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -934,8 +924,7 @@ func (m *BatchSettlementChannelManager) isQuarantined(c *ChannelSession) bool {
 	return true
 }
 
-// claimQuarantineDuration is how long a row is skipped after its claim failed
-// with no onchain state to resync from.
+// claimQuarantineDuration is how long a row is skipped after a claim failure with no chain state.
 const claimQuarantineDuration = 5 * time.Minute
 
 type claimQuarantine struct {
