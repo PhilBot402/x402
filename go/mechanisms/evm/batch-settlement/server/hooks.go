@@ -404,10 +404,7 @@ func (s *BatchSettlementEvmScheme) evaluateVoucherAgainstCachedState(
 	}
 	// Fall back to facilitator verify when the cached onchain state is not fresh.
 	if !batchsettlement.IsOnchainStateFresh(batchsettlement.CachedChannelOnchain{
-		Balance:             channel.Balance,
-		TotalClaimed:        channel.TotalClaimed,
 		WithdrawRequestedAt: channel.WithdrawRequestedAt,
-		RefundNonce:         channel.RefundNonce,
 		OnchainSyncedAt:     channel.OnchainSyncedAt,
 	}, s.GetOnchainStateTtlMs(), now) {
 		return nil

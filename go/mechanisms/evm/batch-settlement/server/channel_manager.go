@@ -665,7 +665,6 @@ func (m *BatchSettlementChannelManager) collectClaimsFromChannels(channels []*Ch
 	return SelectClaimableVouchers(m.filterInNetwork(channels), opts)
 }
 
-// claimableAfterQuarantine drops channels currently quarantined from claim runs.
 func (m *BatchSettlementChannelManager) claimableAfterQuarantine(channels []*ChannelSession) []*ChannelSession {
 	out := make([]*ChannelSession, 0, len(channels))
 	for _, c := range channels {
@@ -695,10 +694,7 @@ func (m *BatchSettlementChannelManager) claimFromChannels(
 	results := make([]ClaimResult, 0)
 	var batchErrors []error
 	for i := 0; i < len(all); i += maxClaimsPerBatch {
-		end := i + maxClaimsPerBatch
-		if end > len(all) {
-			end = len(all)
-		}
+		end := min(i+maxClaimsPerBatch, len(all))
 		m.claimBisecting(ctx, all[i:end], &results, &batchErrors, false)
 		if ctx.Err() != nil {
 			break
@@ -755,10 +751,7 @@ func (m *BatchSettlementChannelManager) probeCappedChannels(
 		probes = append(probes, SelectClaimableVouchers([]*ChannelSession{row}, &SelectClaimableOptions{Now: time.Now().UnixMilli()})...)
 	}
 	for i := 0; i < len(probes); i += maxClaimsPerBatch {
-		end := i + maxClaimsPerBatch
-		if end > len(probes) {
-			end = len(probes)
-		}
+		end := min(i+maxClaimsPerBatch, len(probes))
 		m.claimBisecting(ctx, probes[i:end], results, batchErrors, true)
 		if ctx.Err() != nil {
 			return
@@ -939,7 +932,6 @@ type claimRejectedError struct {
 
 func (e *claimRejectedError) Error() string { return formatFacilitatorFailure("Claim", e.response) }
 
-// submitClaim sends a single claim batch to the facilitator.
 func (m *BatchSettlementChannelManager) submitClaim(ctx context.Context, claims []batchsettlement.BatchSettlementVoucherClaim) (*ClaimResult, error) {
 	claim := &batchsettlement.BatchSettlementClaimPayload{Type: "claim", Claims: claims}
 	if m.scheme.receiverAuthorizerSigner != nil {
